@@ -1,135 +1,425 @@
-# Large-scale iontronic skins with neural-hierarchical processing architecture
+<div align="center">
 
+# Large-Scale Iontronic Skins with Neural-Hierarchical Processing Architecture
+
+[![Python](https://img.shields.io/badge/Python-3.9+-3776AB?logo=python&logoColor=fff)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-ee4c2c?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)]()
+
+<br>
+
+<img src="assets/Fig1.png" width="720">
+
+<br>
+
+<img src="assets/M11.gif" height="180">
+<img src="assets/M9.gif" height="180">
+<br>
+<img src="assets/M3.gif" height="180">
+<img src="assets/M10.gif" height="180">
+
+</div>
+
+---
+
+## 📑 Table of Contents
+
+- [Overview](#-overview)
+- [Key Features](#-key-features)
+- [System Architecture](#-system-architecture)
+- [Repository Structure](#-repository-structure)
+- [Quick Start](#-quick-start)
+- [Hardware Design](#-hardware-design)
+- [Datasets](#-datasets)
+- [Deep Learning Framework](#-deep-learning-framework)
+- [Graphical User Interface](#-graphical-user-interface)
+- [Dexterous Hand Control](#-dexterous-hand-control)
+- [Citation](#-citation)
+- [License](#-license)
+- [Contact](#-contact)
+- [Acknowledgments](#-acknowledgments)
+
+---
+
+## 📖 Overview
+
+**NI-skin** is a large-scale neural-hierarchical iontronic skin system that mimics the hierarchical processing architecture of the human tactile sensory system. The human skin encodes and gathers signals from over 200,000 afferents with high spatiotemporal resolution — a capability that existing serial-architecture robotic skins cannot match when scaled to thousands of receptors due to readout latency, signal crosstalk, and bandwidth consumption.
+
+Our system introduces a three-layer architecture — **receptor**, **spinal**, and **cognitive** layers — that processes tactile information through frequency-based position encoding, parallel transmission, backend convergent compression, and cognitive modeling:
+
+- **Receptor Layer** — Ionotronic sensing elements position-encoded with optimized driving frequencies for parallel, crosstalk-free signal transmission
+- **Spinal Layer** — Signal decoding, convergence, and 3D-DWT compression to minimize bandwidth
+- **Cognitive Layer** — 3D-CNN-based spatiotemporal feature extraction for tactile recognition and pain perception
+
+The system integrates **>10,000 sensing elements** with a minimum inter-sensor pitch of **300 μm** (1,110 units cm⁻²) and a temporal resolution of **10 ms**, enabling robots to perform fine tactile interactions and proactive injury avoidance through nociceptive sensing.
+
+
+
+
+
+
+### Ultra-High-Density Tactile Perception
+
+With a sensor density of **1,110 units cm⁻²** — exceeding the mechanoreceptor density of the human fingertip (~240 units cm⁻²) — the NI-skin resolves fine surface textures of **fabrics and coins** at a feature size down to **300 μm**.
 
 <div align="center">
-<img src="assets/Fig1.png" height="460"> 
-</br>
+<img src="assets/M12.gif" height="200">
+<img src="assets/M10.gif" height="200">
+</div>
 
+### Dexterous Fine Manipulation
 
-<img src="assets/M1.gif" height="200"> 
-<img src="assets/M3.gif" height="200"> 
-</br>
+The high-sensitivity, high-density NI-skin enables robots to delicately handle **slender and fragile objects** such as pencil leads (**0.5 mm** diameter), soft solder wires (**0.2 mm** diameter), and **spiny chestnuts** — tasks that demand fine tactile feedback and real-time pressure monitoring.
 
+<div align="center">
+<img src="assets/M5.gif" height="200">
+<img src="assets/M7.gif" height="200">
+</div>
 
-<img src="assets/M4.gif" height="200"> 
-<img src="assets/M8.gif" height="200"> 
-</br>
+### Nociceptive Sensing & Self-Protection
 
-<br>
+The NI-skin **quantifies sharp-pain stimuli** using a Logit regression model (R² = 91.1%) that fuses maximum pressure, activated-element count, and maximum pressure gradient. When the sensed pressure gradient exceeds the **pain threshold**, the robot triggers a **protective withdrawal or grasp-release reflex** to prevent skin damage — mimicking the human nociceptive response.
 
-<a href=""><img alt="PyTorch" src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=fff"></a> <a href=""><img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-ee4c2c?logo=pytorch&logoColor=white">
-</a>
-</br>
-
-<br>
+<div align="center">
+<img src="assets/M8.gif" height="200">
+<img src="assets/M9.gif" height="200">
 </div>
 
 
 
-## Project introduction:
+---
 
-Welcome to the **NI-skins** repository, a cutting-edge project that introduces a large-scale, neural-hierarchical iontronic skin (NI-skin) for robotic applications. Our system emulates the hierarchical processing architecture of the human tactile sensory system, offering ultra-high spatial and temporal resolution for fine tactile perception in robots. 
+## ✨ Key Features
 
-This novel skin technology integrates over 10,000 sensing units and enables the robot to perform tasks with remarkable precision, such as dexterous manipulation of delicate objects and proactive injury avoidance through nociceptive sensing. The NI-skin system uses position-encoded frequency-modulation for parallel signal transmission, minimizing latency and signal crosstalk while maintaining high spatiotemporal resolution (800 µm and 10.6 ms).
+| Feature | Description |
+|---------|-------------|
+| **Neural-Hierarchical Architecture** | Three-layer design (receptor → spinal → cognitive) emulating the human tactile nervous system for efficient parallel processing |
+| 🔬 **Ultra-High Sensor Density** | Minimum 300 μm inter-sensor pitch (1,110 units cm⁻²), exceeding the mechanoreceptor density of the human fingertip (~240 units cm⁻²) |
+| **Parallel Frequency Encoding** | 96 receptors per neural bundle, each encoded at 1–20 kHz with 200 Hz intervals; orthogonal frequency-division enables crosstalk-free parallel readout |
+| **PZP Crosstalk Suppression** | Parallel zero-potential (PZP) mechanism reduces crosstalk from ~39.4% to ~1.3%, simultaneously suppressing both ionic and electrical interference |
+| **3D-DWT Compressed Sensing** | Three-dimensional discrete wavelet transform compression achieves CR = 268 (SSIM > 0.97), reducing bandwidth from 14.7 Mbps to 56.7 kbps |
+| **Pain Perception & Self-Protection** | Logit regression-based pain model (R² = 91.1%) detects sharp stimuli and triggers protective reflexes for proactive injury avoidance |
+| **Scalable Multi-Scale Integration** | NI-skins in multiple form factors (24×24 to 96×96 elements) deployed on fingertip, hand, and whole-body robotic surfaces |
+| **Real-Time Pipeline** | End-to-end latency of ~23 ms (sampling → FFT → compression → transmission → inference), supporting closed-loop robotic control |
 
+---
 
-<div align="center">
-<img src="assets/M5.gif" height="200"> 
-<img src="assets/M7.gif" height="200"> 
-</br>
-</div>
+## System Architecture
 
+The NI-skin system emulates the hierarchical tactile processing of the human body across three functional layers:
 
-## Key Features:
-- **Neural-Hierarchical Architecture**: Mimicking the human sensory system with receptor, spinal, and cognitive layers for efficient tactile data processing.
-- **High Spatial & Temporal Resolution**: Achieves 800 µm spatial and 10.6 ms temporal resolution, enabling detailed touch interaction.
-- **Low Latency & Crosstalk Suppression**: Utilizes frequency encoding and a crosstalk suppression mechanism for real-time, high-density tactile sensing.
-- **Pain Perception and Self-Protection**: Enables robots to detect sharp stimuli and trigger protective reflexes, mimicking human-like pain response.
-- **Scalable Integration**: Easily scalable to large robotic surfaces, offering flexibility in design and implementation.
+```
+┌─────────────────────────────────────────────────────────┐
+│  COGNITIVE LAYER (Central Processor / GPU)              │
+│  3D-CNN inference · Tactile recognition · Pain model    │
+│  Lightweight network: 938M FLOPS, 3.6K parameters       │
+├─────────────────────────────────────────────────────────┤
+│  SPINAL LAYER (FPGA Edge Processor)                     │
+│  FFT demodulation · PZP crosstalk suppression           │
+│  3D-DWT compression (CR = 268) · Data aggregation       │
+├─────────────────────────────────────────────────────────┤
+│  RECEPTOR LAYER (NI-skin Sensor Array)                  │
+│  >10,000 iontronic sensors · Frequency-encoded (1–20 kHz)│
+│  300 μm pitch · 100 Hz readout · <600 μm thickness      │
+└─────────────────────────────────────────────────────────┘
+```
 
+### Key Performance Metrics
 
-As our project is an interdisciplinary endeavor integrating material design, hardware development, and software engineering, you may find the code somewhat chaotic. We are actively working to improve its organization and documentation. If you have any suggestions or specific requirements, please feel free to reach out—we would be delighted to further improve the project based on your feedback.
+| Metric | Value |
+|--------|-------|
+| Sensor density | 1,110 units cm⁻² |
+| Total sensing elements | >10,000 |
+| Minimum inter-sensor pitch | 300 μm |
+| Temporal resolution (readout) | 10 ms (100 Hz) |
+| Frequency-bin resolution | 100 Hz (512-pt FFT) |
+| Adjacent leakage ratio (ALR) | <1% |
+| Crosstalk (with PZP) | ~1.3% |
+| Bending radius | 1.2 mm |
+| Skin thickness | <600 μm |
+| Operating pressure range | 0–100 kPa (linear), up to 550 kPa |
+| Detection limit | <0.08 g |
+| Two-point limen | 0.8 mm |
+| Cycling stability | >100,000 cycles |
+| Drift (100 kPa load) | ~9.8% |
+| Compression ratio (optimal) | 268× (SSIM > 0.97) |
+| Bandwidth reduction | 14.7 Mbps → 56.7 kbps |
+| Grasp recognition accuracy | >98.2% (10 classes) |
+| Gesture recognition accuracy | >95.4% (10 classes) |
+| Pain model R² | 91.1% |
+| End-to-end pipeline latency | ~23 ms |
 
+---
 
+## Repository Structure
 
-## Description:
-This repository contains resources related to **large-scale tactile perception based on NI-skins**, including **hardware design, signal processing and algorithm implementations, as well as robotic experimental validation code**.
+```
+NI-skins/
+├── Hardware Design/                    # Firmware, PCB schematics & circuit documentation
+│   └── Circuit schematic diagram/
+│       └── Schematic diagram.pdf
+│
+├── Graphical User Interface (GUI)/     # Python-based sensor visualization & data acquisition
+│   ├── 1.Sensor array_3DMAP_Demo/      # 3D tactile map visualization
+│   └── 2.Sensor_array_2Dmapping/       # 2D tactile mapping interface
+│
+├── Deep Learning Framework/            # PyTorch-based neural network models
+│   ├── 1.TactileCompress_evaluation/   # 3D-DWT compression evaluation (CR vs. SSIM)
+│   ├── 2.Object recognition/           # 3D-CNN for object classification (10 classes)
+│   ├── 3.Gesture recognition/          # 3D-CNN for gesture classification (10 classes)
+│   └── 4.Pain_model/                  # Logit regression for pain estimation (5 levels)
+│
+├── Dexterous Hand Control Scripts/     # Real-time sensor→robot closed-loop control
+│   └── 1.Soft robotic finger grasping/ # Gripper control via USB/TCP tactile feedback
+│
+├── assets/                             # Images, GIFs, and figures
+├── LICENSE                             # MIT License
+└── README.md
+```
 
-- **Hardware Design**  
-  This module contains the firmware for the encoding–decoding interface of the sensor array. The accompanying PDF files provide detailed documentation of the hardware components and circuit schematics.
+---
 
-- **Graphical User Interface (GUI)**  
-  The GUI is a high-level interface developed in Python using libraries such as PyQt5, PyQtGraph, and OpenCV. It is designed for sensor debugging, experimental data acquisition, and analysis. The software provides a user-friendly graphical interface that enables real-time interaction with the sensor array, facilitating immediate data visualization and supporting downstream application research.
+## Quick Start
 
-- **Deep Learning Framework**  
-  This module is a PyTorch-based neural network framework for cognitive analysis and recognition of large-scale tactile data. It includes comparative configurations under different compression levels, as well as a three-dimensional convolutional neural network (3D-CNN) for spatiotemporal feature extraction. In addition, a pain regression model based on large-scale tactile signals is provided.
+### Prerequisites
 
-- **Dexterous Hand Control Scripts**  
-  This module contains Python demo scripts for real-time sensor data reception and inference, enabling closed-loop tactile feedback control of a dexterous robotic hand.
+- **OS**: Windows
+- **Python**: 3.9+
+- **IDEs**: STM32CubeMX / STM32CubeIDE / Keil5 / Quartus II / VS Code
 
+### Python Dependencies
 
+```bash
+pip install torch torchvision numpy matplotlib seaborn scikit-learn \
+            h5py pandas statsmodels tensorboardX tqdm PyWavelets thop
+```
 
+### Setup
 
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/jioy/NI-skins.git
+   cd NI-skins
+   ```
 
-## Platform:
-### The code is intended to run on the following platform:
--Windows
+2. **Download datasets** — unzip all data folders and place them under the corresponding `Alldata/` directory.
+
+3. **Update data paths** — scripts contain default paths; update them to match your local machine before running.
+
+### Usage Examples
+
+**Compression evaluation** (sweep Q factors for CR–SSIM trade-off):
+```bash
+cd "Deep Learning Framework/1.TactileCompress_evaluation"
+python Compression_evaluation.py
+```
+
+**Object recognition training** (3D-CNN, 10-class grasping):
+```bash
+cd "Deep Learning Framework/2.Object recognition"
+python train.py --compress_q 2000 --train_log_dir ./result
+```
+
+**Gesture recognition training** (3D-CNN, 10-class touch gestures):
+```bash
+cd "Deep Learning Framework/3.Gesture recognition"
+python train.py --compress_q 2001 --train_log_dir ./result
+```
+
+**Pain estimation** (Logit regression, 5 sharpness levels):
+```bash
+cd "Deep Learning Framework/4.Pain_model"
+python train.py --train_log_dir ./result
+```
+
+> For detailed usage instructions, see the [Deep Learning Framework README](Deep%20Learning%20Framework/readme.md).
+
+---
+
+## 🔧 Hardware Design
 
 ### Fabrication of the NI-skin
-NI-skin consisted of two components: a microstructured ionogel with a TPU encapsulation layer and an electrode array. These two parts were assembled directly using commercially available double-sided tape. The ionogel precursor was composed of 2.7345 g (15 mmol) of 3,6-Dioxa-1,8-octanedithiol, 2.9862 g (21 mmol) of 1,4-Butanediol divinyl ether, 1.5942 g (4 mmol) of 1,1,1-Tris(3-mercaptopropionyloxymethyl)propane, 0.036 g (0.5 wt% relative to total monomer) of photoinitiator 2,2-Dimethoxy-2-phenylacetophenone, and 0.5852 g (8 wt% relative to total monomer) of 1-Ethyl-3-methylimidazolium bis(trifluoromethylsulfonyl)imide. All components were thoroughly mixed and oscillated until a clear homogeneous solution was obtained. The electrode array was manufactured using flexible printed circuit (FPC) processing technology and was outsourced to Shenzhen Jialichuang Technology Group Co., Ltd.
 
-### Development of interface circuitry for NI-skin
-The direct digital frequency synthesizers (DDS, AD9833, Analog Devices Instruments) were used to generate frequency-tunable AC excitation signals. The backend circuit consisted of a high-pass filter with a cutoff frequency of 200 Hz and a voltage follower implemented using an operational amplifier (OPA4388, Texas Instruments). The design of the decoding circuit and computation block are shown in Fig. S7. The C/V converters were implemented with a precision operational amplifier (OPA4388, Texas Instruments), in which the reference resistor was implemented using a programmable digital potentiometer (TPL0501-100) to enable adaptive adjustment of the output conversion voltage. The 16-bit analog-to-digital converters (ADC, AD7606, Analog Devices Instruments) were employed to acquire voltage signals from the analog front-end. Each ADC chip provides eight synchronous voltage-sampling channels. The sampling rate was set at 50 kSPS, and the data were read out via a parallel SPI bus. An FPGA (Altera EP4CE6F17C8N) was deployed for parallel acquisition from multiple ADCs and subsequent parallel FFT demodulation. The FPGA processes multi-channel ADC parallel sampling and performs parallel FFT demodulation using DSP blocks to extract the frequency-encoded sensory response. The demodulated signals are then aggregated and compressed. The compressed data is transmitted to the central processor via USB or Ethernet as the main data bus.
+The NI-skin is fabricated in three steps:
+1. **Electrode array** — Flexible high-density FPC with photolithographic patterning and chemical etching
+2. **Ionogel sensing layer** — Microstructured ionogel/TPU composite cured under UV
+3. **Vacuum thermo-compression assembly** — Monolithic integration of ionogel with electrode array using double-sided adhesive tape
 
+This **bilayer structure** (coplanar electrodes + shared ionogel) eliminates interlayer alignment and enables high-density integration with minimal inactive sensing area.
 
+<details>
+<summary><b>Ionogel precursor composition</b></summary>
 
-### Demonstration setup
-For the tactile perception task of dexterous grasping, an NI-skin (48×48 elements in 7cm×7cm) was mounted on a commercial dexterous hand (RH56BFX) to record sensing signals when grasping various everyday objects. For the large-area tactile sensing task on a robotic body, an NI-skin (96×96 elements in 15 cm×15 cm) was attached to the outer surface of a humanoid robot model to perceive and record tactile responses under different contact objects and gestures. For the fingertip fine-perception and nociception tasks, a high-density NI-skin  (156 elements cm^(-2))  was mounted on the soft finger of a robotic gripper, which was installed on a commercial robotic arm (Universal Robot 10e). Tactile signals were transmitted via a data bus using the USB/TCP protocol to a laptop computer serving as the central processor, which in turn controlled the robotic arm (or gripper) motion through TCP/IP communication. The interactive user software for the host computer was developed using Python 3.9 with the PyQt5, PyQtGraph, and OpenCV frameworks. It supported real-time data transmission, waveform visualization, graphical rendering, tactile map visualization, and data storage.
+| Component | Amount |
+|-----------|--------|
+| 3,6-Dioxa-1,8-octanedithiol | 2.7345 g (15 mmol) |
+| 1,4-Butanediol divinyl ether | 2.9862 g (21 mmol) |
+| 1,1,1-Tris(3-mercaptopropionyloxymethyl)propane | 1.5942 g (4 mmol) |
+| Photoinitiator (DMPA) | 0.036 g (0.5 wt%) |
+| [EMIM][TFSI] | 0.5852 g (8 wt%) |
 
+All components are thoroughly mixed until a clear homogeneous solution is obtained.
 
+</details>
 
+### Interface Circuitry
 
-### IDE:
-We recommend using the following integrated development environments (IDEs) to work with this code:
+The signal acquisition and processing pipeline implements the **receptor** and **spinal** layers:
 
-- STM32CubeMX
-- STM32CubeIDE
-- Keil5
-- Quartus II
-- Visual Studio Code
+| Stage | Component | Specification |
+|-------|-----------|---------------|
+| **Excitation (DDS)** | AD9833 | Frequency-tunable AC signals, 1–20 kHz |
+| **Analog Front-end** | OPA4388 | High-pass filter (200 Hz) + voltage follower |
+| **C/V Conversion** | OPA4388 + TPL0501-100 | Precision conversion with programmable adaptive gain |
+| **ADC** | AD7606 (16-bit) | 51.2 kSPS, 8-channel synchronous sampling |
+| **Digital Processing** | Altera EP4CE10E22C8N FPGA | Parallel FFT demodulation (512-pt) via DSP blocks + PZP crosstalk suppression |
+| **Data Bus** | USB / Ethernet | Compressed data transmission to central processor (host PC) |
 
+### PZP Crosstalk Suppression
 
+A key innovation in the spinal layer is the **parallel zero-potential (PZP)** mechanism. All sensing electrodes are maintained at an equivalent zero potential, confining the excitation electric field to the addressed sensing node. This dual mechanism simultaneously suppresses:
+- **Ionic crosstalk** — prevents ion migration to surrounding sensing sites
+- **Electrical crosstalk** — interrupts loop current between parallel circuit elements
 
+Crosstalk is reduced from **~39.4% to ~1.3%**, outperforming even the ionogel-isolation scheme (~1.7%).
 
-Please download all data & codes and then unzip all the folders and place them in the same folder. 
+---
 
-### Construction of dataset
-Grasping Dataset: this dataset recorded tactile pressure data from the robotic hand’s NI-skin during the grasping of 10 object categories, with each object grasped 4 times. Data was collected at 94 Hz, with a grasp duration of 3-5 s, covering tactile responses from 10 daily items.
+## Datasets
 
+This project includes three tactile datasets recorded at **100 Hz** using NI-skin sensors.
+
+### 1. Grasping Dataset — Object Recognition
+
+| Property | Value |
+|----------|-------|
+| Task | Object recognition during dexterous grasping |
+| Classes | 10 everyday objects |
+| Repetitions | 4 grasps per object |
+| Duration | 3–5 s per grasp |
+| Sensor | Hand NI-skin (48×48 elements, 69 units cm⁻²) |
+| Robot | Inspire-Robots RH56DFX-R dexterous hand |
 
 <div align="center">
-<img src="assets/Fig2.png" height="460"> 
-</br>
+<img src="assets/Fig2.png" width="720">
 </div>
 
+### 2. Touch Dataset — Gesture Recognition
 
-
-Touch Dataset: This dataset captured dynamic pressure data from 10 different touch gestures applied to the large-area NI-skin on the robotic body. Each gesture lasted 3-10 s and was performed by four subjects, with data being recorded at 94 Hz. 
+| Property | Value |
+|----------|-------|
+| Task | Gesture recognition on large-area skin |
+| Classes | 10 touch gestures |
+| Subjects | 4 |
+| Duration | 3–10 s per gesture |
+| Sensor | Large-area NI-skin (96×96 elements, 30 units cm⁻²) |
+| Robot | Unitree Robotics G1 humanoid robot |
 
 <div align="center">
-<img src="assets/Fig3.png" height="460"> 
-</br>
+<img src="assets/Fig3.png" width="720">
 </div>
 
+### 3. Pain-Perception Dataset — Pain Estimation
 
-Pain-perception Dataset: This dataset recorded tactile responses from the NI-skins on robotic fingers under 5 different sharpness levels (controlled by a power-law index), defined as varying pain degree (0-100%). Data was collected at 94 Hz under a constant force of ~500 mN, with each pain level being recorded for 3-5 seconds.
+| Property | Value |
+|----------|-------|
+| Task | Pain level regression from nociceptive stimuli |
+| Sharpness levels | 5 (controlled by power-law index n) |
+| Pain range | 0–100% |
+| Contact force | ~500 mN (constant) |
+| Duration | 3–5 s per level |
+| Sensor | Fingertip NI-skin (24×24 elements, 156 units cm⁻²) |
+| Robot | Soft robotic finger on Universal Robot 10e |
 
 <div align="center">
-<img src="assets/Fig4.png" height="460"> 
-</br>
+<img src="assets/Fig4.png" width="720">
 </div>
 
+---
+
+## Deep Learning Framework
+
+Our PyTorch-based cognitive layer supports three tactile perception tasks using **3D-DWT compressed sensing**:
+
+| Task | Model | Input | Output | Performance |
+|------|-------|-------|--------|-------------|
+| **Object Recognition** | 3D-CNN (CNN_3D_Lite) | Compressed tactile frames (CR=268) | 10-class classification | Accuracy >98.2%, DBI=1.17 |
+| **Gesture Recognition** | 3D-CNN (CNN_3D_Lite) | Compressed tactile frames (CR=268) | 10-class classification | Accuracy >95.4%, DBI=0.89 |
+| **Pain Estimation** | Logit Regression | Dual-sensor features (Pmax, Nact, ∇Pmax) | Pain level 0–100% | R² = 91.1% |
+
+**Compression Pipeline**: 3D-DWT → Quantization (Q factor) → Entropy encoding (zlib)
+
+**Lightweight Inference**: Compression reduces network complexity from 3.95G FLOPS / 80K params → 938M FLOPS / 3.6K params (23.7% / 4.5% of original).
+
+> See the [Deep Learning Framework README](Deep%20Learning%20Framework/readme.md) for complete training guides, Q-factor selection guidelines, and reproducibility recommendations.
+
+---
+
+## Graphical User Interface
+
+Two GUI applications built with **PyQt5**, **PyQtGraph**, and **OpenCV** for sensor debugging, data acquisition, and analysis:
+
+- **3D MAP Demo** — Real-time 3D visualization of tactile pressure distribution across the sensor array
+- **2D Mapping** — 2D tactile heatmap with data logging and replay
+
+Both interfaces support: real-time data transmission, waveform visualization, graphical rendering, tactile map visualization, and data storage.
+
+---
+
+## Dexterous Hand Control
+
+Closed-loop tactile feedback control for embodied robotic systems:
+
+- Real-time sensor data reception via **USB** or **TCP/UDP**
+- On-device inference using trained deep learning models
+- Closed-loop control of **Inspire-Robots RH56DFX-R** dexterous hand and **Universal Robot 10e** arm
+- Communication via **TCP/IP** and **ZeroMQ** with Protobuf serialization
+
+### Demonstrated Capabilities
+
+| Task | Robot Platform | NI-skin | Key Result |
+|------|---------------|---------|------------|
+| Fine texture perception | Fingertip | 96×96 (1,110 units cm⁻²) | Resolves coin surface textures |
+| Fine object manipulation | RH56DFX-R hand | 48×48 (69 units cm⁻²) | Grasps 0.5 mm pencil lead, 0.2 mm solder wire |
+| Large-area gesture sensing | Unitree G1 humanoid | 96×96 (30 units cm⁻²) | Whole-body tactile perception |
+| Nociceptive self-protection | Soft finger + UR10e | 24×24 (156 units cm⁻²) | Detects needle puncture; triggers withdrawal reflex |
+| Spiny object handling | RH56DFX-R hand | 48×48 (69 units cm⁻²) | Reduces grip force upon pain detection |
+
+---
 
 
-***
-Finally, if you have any feedback or suggestions regarding our code and dataset, please let us know—we would love to hear from you. If you encounter any issues during code implementation, feel free to contact us at 12231066@mail.sustech.edu.cn.
+---
+
+## License
+
+This project is released under the [MIT License](LICENSE). You are free to use, modify, and distribute the code for both academic and commercial purposes.
+
+---
+
+## Contact
+
+This is an interdisciplinary project integrating material design, hardware development, and software engineering. We are actively improving the organization and documentation.
+
+**Corresponding Authors**:
+- **Taihong Wang** — [wangth@sustech.edu.cn](mailto:wangth@sustech.edu.cn)
+- **Chaoyang Song** — [Chaoyang.Song@mbzuai.ac.ae](mailto:Chaoyang.Song@mbzuai.ac.ae)
+- **Chuan Fei Guo** — [guocf@sustech.edu.cn](mailto:guocf@sustech.edu.cn)
+
+For code-related questions, please also contact Zhibin Li: [12231066@mail.sustech.edu.cn](mailto:12231066@mail.sustech.edu.cn)
+
+We welcome your feedback and suggestions!
+
+---
+
+## Acknowledgments
+
+ We thank all contributors and collaborators.
+
+**Author contributions**: Z.L., B.D., and J.S. contributed equally. C.F.G., T.W., and C.S. supervised the project.
+
+---
+
+<div align="center">
+<sub>Made with ❤️ by the NI-skins Team · Southern University of Science and Technology</sub>
+</div>

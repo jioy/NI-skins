@@ -1,340 +1,427 @@
-import serial
-import time
+"""
+USB Data Acquisition and Decoding Module (3D Sensor Array)
+===========================================================
+Handles serial-port communication with a 48x48 tactile sensor array,
+decoding the binary protocol, performing image reconstruction, and
+optionally saving data to HDF5 files.
+
+Architecture:
+    Three subprocesses run in parallel:
+    1. Message_decode  — reads raw bytes from the serial port
+    2. usb_decode      — parses binary frames into a 48x48 pressure matrix
+    3. image_reconstructed — resizes and rotates the matrix into a
+       display-ready image for the GUI
+
+Classes:
+    USB_Connect     — low-level serial I/O and protocol framing
+    USB_DataDecode  — high-level orchestrator that spawns subprocesses
+"""
+
+import os
+import sys
 import struct
+import time
 import multiprocessing
 from multiprocessing import Queue
-import os
+
 import numpy as np
-import time
-import keyboard
-import sys
-from PIL import Image
-import pyqtgraph as pg
+import serial
 import cv2
 import h5py
+import keyboard
+from PIL import Image
 
-class USB_Connect:     #USB 400Hz 刷新率
+
+# ---------------------------------------------------------------------------
+# USB_Connect  —  low-level serial communication and data decoding
+# ---------------------------------------------------------------------------
+
+class USB_Connect:
+    """Low-level USB/serial communication handler (400 Hz refresh rate).
+
+    Manages serial port connection, binary protocol framing
+    (header: 0xBBBB, footer: 0xBBBB), and raw data decoding.
+
+    Attributes:
+        coefficient: Load ratio calibration factor read from coefficient.txt.
+        com: PySerial Serial instance.
+    """
 
     def __init__(self):
         super().__init__()
 
+        # Read calibration coefficient from config file
+        with open('./lib/coefficient.txt') as f:
+            coefficient_data = f.readlines()
 
-        # 读取参数
-        f = open('./lib/coefficient.txt')
-        coefficient_data = f.readlines()  # 直接将文件中按行读到list里，效果与方法2一样
-        f.close()  # 关
-
-        # ['Load ratio parameter:\n', '3']
-        # 参数设置
+        # File format: line 0 is header comment, line 1 is the value
+        # e.g. ['Load ratio parameter:\\n', '3']
         self.coefficient = float(coefficient_data[1])
-        print('比例参数为：', self.coefficient)
+        print(f'Load ratio coefficient: {self.coefficient}')
 
+    # ------------------------------------------------------------------
+    # Serial protocol framing
+    # ------------------------------------------------------------------
 
-    def Message_decode(self,data_flag,com):
+    def Message_decode(self, data_flag, com):
+        """Read raw binary frames from the serial port (blocking loop).
 
+        Protocol:
+            - Frame starts with 2-byte header: 0xBB 0xBB
+            - Data payload: (2304+2)*2 bytes
+            - Frame ends with 2-byte footer: 0xBB 0xBB
+
+        Args:
+            data_flag: Queue into which valid frames are placed.
+            com: Serial port name (e.g. 'COM3').
+        """
         try:
             self.com = serial.Serial(com, 2000000)
-            print('串口连接成功')
-
+            print(f'Serial port [{com}] connected successfully.')
         except Exception as e:
-            print("---异常---：", e)
-            print("---硬件串口异常---：")
+            print(f'Serial error: {e}')
+            print('Hardware serial port failure — exiting.')
             sys.exit(0)
 
-
-
         while True:
-            #包头截取
+            # Wait for 2-byte frame header (0xBB 0xBB)
             dd = self.com.read(1)
-            if (dd == b'\xbb'):
-                if(self.com.read(1) != b'\xbb'):
+            if dd == b'\xbb':
+                if self.com.read(1) != b'\xbb':
                     continue
-            else: continue
+            else:
+                continue
 
             while True:
-                data = self.com.read((2304+2)*2)
+                data = self.com.read((2304 + 2) * 2)
 
-                if(data[0:2] != b'\xaa\xaa' or data[-2:] != b'\xbb\xbb'): #包头，包尾核对
-                    print('erro')
+                # Validate header and footer
+                if data[0:2] != b'\xaa\xaa' or data[-2:] != b'\xbb\xbb':
+                    print('Frame error: header/footer mismatch')
                     break
-                #print('ok')
 
                 data_flag.put(data)
 
-
-
     def sendMessage(self, message):
+        """Send a text message over the serial connection."""
         self.tcp_client.write(message.encode(encoding='utf-8'))
 
-
     def closeClient(self):
+        """Close the serial port."""
         self.com.close()
-        print("串口已关闭")
+        print('Serial port closed.')
 
+    @staticmethod
+    def clear_Queue(q):
+        """Drain all items from a multiprocessing Queue.
 
-    #清空队列
-    def clear_Queue(self,q):
-        res = []
+        Args:
+            q: A multiprocessing.Queue instance.
+        """
         while q.qsize() > 0:
-            res.append(q.get())
+            q.get()
 
+    # ------------------------------------------------------------------
+    # Image reconstruction helpers
+    # ------------------------------------------------------------------
 
-
-
-    # 膝关节重建 图像获取
     def get_image(self):
-        image_dir = r"./lib/AI/joint2.png"
-        self.joint = Image.open(image_dir)  # 打开图片
-        self.joint = self.joint.convert("RGB") #变RGB,三通道
+        """Load and preprocess the joint reference image.
+
+        Reads the hand/joint template image, converts to RGB, resizes
+        to 600x600, and creates binary white/black masks for later
+        sensor-to-anatomy mapping.
+        """
+        image_dir = r'./lib/AI/joint2.png'
+        self.joint = Image.open(image_dir)
+        self.joint = self.joint.convert('RGB')
         self.joint = self.joint.resize((600, 600))
-        self.joint = self.joint.rotate(270)  # 逆时针旋转90
+        self.joint = self.joint.rotate(270)  # Rotate 90° CCW
 
-        self.joint_h = self.joint.convert('L')
-        self.joint = np.asarray(self.joint)  # 转换为矩阵
-        self.joint_h = np.asarray(self.joint_h)  # 转换为矩阵
+        self.joint_h = self.joint.convert('L')  # Grayscale for masking
+        self.joint = np.asarray(self.joint)
+        self.joint_h = np.asarray(self.joint_h)
 
-        self.coord_A = [[53,147],[120, 147],[190, 147],
-                        [27,206],[88,206],[153,206],[217,206],
-                        [28,264],[88,264],[153,264],[217,264],
-                        [25,320],[87,320],[153,320],[220,320],
-                        [32, 376], [93, 376], [158, 376], [224, 376],
-                        [42, 430], [104, 430], [169, 430], [234, 430],
-                        [68, 486], [137, 486], [208, 486],
-                        ]
+        # Sensor coordinate mapping for left half (A) of the hand
+        self.coord_A = [
+            [53, 147], [120, 147], [190, 147],
+            [27, 206], [88, 206], [153, 206], [217, 206],
+            [28, 264], [88, 264], [153, 264], [217, 264],
+            [25, 320], [87, 320], [153, 320], [220, 320],
+            [32, 376], [93, 376], [158, 376], [224, 376],
+            [42, 430], [104, 430], [169, 430], [234, 430],
+            [68, 486], [137, 486], [208, 486],
+        ]
 
-        self.coord_B = [[403, 147], [477, 147], [550, 147],
-                        [374, 206], [442, 206], [512, 206], [575, 206],
-                        [375, 264], [444, 264], [510, 264], [575, 264],
-                        [368, 320], [435, 320], [507, 320], [570, 320],
-                        [362, 376], [428, 376], [497, 376], [563, 376],
-                        [352, 430], [419, 430], [487, 430], [552, 430],
-                        [362, 486], [435, 486], [508, 486],
-                        ]
+        # Sensor coordinate mapping for right half (B) of the hand
+        self.coord_B = [
+            [403, 147], [477, 147], [550, 147],
+            [374, 206], [442, 206], [512, 206], [575, 206],
+            [375, 264], [444, 264], [510, 264], [575, 264],
+            [368, 320], [435, 320], [507, 320], [570, 320],
+            [362, 376], [428, 376], [497, 376], [563, 376],
+            [352, 430], [419, 430], [487, 430], [552, 430],
+            [362, 486], [435, 486], [508, 486],
+        ]
 
-        self.white = np.zeros((600, 600,3))
+        # Build white (foreground) and black (background) masks
+        self.white = np.zeros((600, 600, 3))
         self.black = np.zeros((600, 600, 3))
         for w in range(600):
             for h in range(600):
-                if (self.joint_h[w,h]==255):
-                    self.white[w,h,:] = 0
-                    self.black[w,h,:] = 255
+                if self.joint_h[w, h] == 255:
+                    self.white[w, h, :] = 0
+                    self.black[w, h, :] = 255
                 else:
                     self.white[w, h, :] = 1
                     self.black[w, h, :] = 0
 
+    def image_reconstructed(self, data_z, image_construct):
+        """Continuously reconstruct display images from sensor data.
 
+        Reads 48x48 pressure matrices from ``data_z``, resizes via
+        nearest-neighbor interpolation, and pushes the result to
+        ``image_construct`` for the GUI to consume.
 
-    def image_reconstructed(self,data_z,image_construct):
-
-
-
-
+        Args:
+            data_z: Queue receiving raw [matrix, flag] pairs.
+            image_construct: Queue receiving [image, 0] display frames.
+        """
         while True:
-
-            get_z = data_z.get(True)[0] #接收数据
+            get_z = data_z.get(True)[0]  # Block until new data arrives
             self.clear_Queue(data_z)
 
-            Sensor_z = get_z
-            Sensor_z = np.rot90(Sensor_z, k=-1)  # k=-1 表示顺时针90度
+            sensor_z = get_z
+            sensor_z = np.rot90(sensor_z, k=-1)  # Rotate 90° clockwise
+            sensor_z = np.flip(sensor_z, axis=0)
 
-            Sensor_z = np.flip(Sensor_z, axis=0)
+            # Resize 48x48 -> 48x48 (pass-through with coefficient scaling)
+            sensor = cv2.resize(
+                sensor_z * self.coefficient,
+                (48, 48),
+                interpolation=cv2.INTER_NEAREST,
+            )
 
-            sensor = cv2.resize(Sensor_z * self.coefficient, (48, 48), interpolation=cv2.INTER_NEAREST)  #INTER_LINEAR
+            image_construct.put([sensor, 0])
 
+    # ------------------------------------------------------------------
+    # HDF5 file I/O
+    # ------------------------------------------------------------------
 
-            image_construct.put([sensor,0])
+    def savefile_int(self, save_path):
+        """Initialize HDF5 files for data recording.
 
+        Creates three HDF5 files under ``save_path``:
+            - Pressure_sensor.h5  (datasets: Time, Data frame)
+            - UWB.h5              (placeholder)
+            - Depth image.h5      (placeholder)
 
-    def savefile_int(self,save_path):
-        # 先创建HDF5文件
-        self.file_names = [save_path+'/Pressure_sensor.h5', save_path+'/UWB.h5', save_path+'/Depth image.h5']
+        Args:
+            save_path: Directory path for the output HDF5 files.
+        """
+        self.file_names = [
+            f'{save_path}/Pressure_sensor.h5',
+            f'{save_path}/UWB.h5',
+            f'{save_path}/Depth image.h5',
+        ]
 
-
-        # 1、Pressure sensor.h5
+        # Pressure sensor file — extensible datasets
         file_name = self.file_names[0]
         with h5py.File(file_name, 'w') as hf:
-            # 创建一个数据集，初始为空
             hf.create_dataset('Time', shape=(0,), maxshape=(None,), dtype='f')
-            hf.create_dataset('Data frame', shape=(0,48,48), maxshape=(None,48,48), dtype='uint16')
+            hf.create_dataset(
+                'Data frame', shape=(0, 48, 48),
+                maxshape=(None, 48, 48), dtype='uint16',
+            )
 
+    # ------------------------------------------------------------------
+    # Baseline calibration
+    # ------------------------------------------------------------------
 
+    def init_data(self, data_flag):
+        """Compute per-sensor baseline offsets from 30 initial frames.
 
+        Collects 30 frames, then takes the maximum value per channel
+        as the baseline (used for background subtraction).
 
+        Args:
+            data_flag: Queue from which raw frames are read.
 
-    def init_data(self,data_flag):
-        init_data_buffer = [0 for i in range(0,2304)]
+        Returns:
+            List of 2304 baseline values, one per sensor channel.
+        """
+        init_data_buffer = [0] * 2304
         data_buffer = {n: [] for n in range(2304)}
 
-        for i in range(30):
-
-            udp_data = data_flag.get(True)  # 接收数据
+        for _ in range(30):
+            udp_data = data_flag.get(True)
 
             for i in range(0, 2304):
-                data_analysis = struct.unpack('<h', udp_data[2 + i * 2: 4 + i * 2])  # 元组  2字节
+                data_analysis = struct.unpack(
+                    '<h', udp_data[2 + i * 2: 4 + i * 2],
+                )  # Little-endian 16-bit signed
                 data_decode = data_analysis[0]
-
                 data_buffer[i].append(data_decode)
-
 
         for i in range(2304):
             init_data_buffer[i] = np.max(data_buffer[i])
 
         return init_data_buffer
 
+    # ------------------------------------------------------------------
+    # Main decode loop (runs in a subprocess)
+    # ------------------------------------------------------------------
 
+    def usb_decode(self, data_flag, data_out, data_z, GUI_order):
+        """Decode raw USB frames into 48x48 pressure matrices (blocking loop).
 
-    def usb_decode(self,data_flag,data_out,data_z,GUI_order):
+        Performs:
+            1. Baseline subtraction using pre-computed ``init_data``
+            2. Thresholding (values < 60 → 0)
+            3. Reshaping flat 2304-byte array → 48×48 matrix
+            4. Optional HDF5 data logging (controlled via GUI_order)
+
+        Args:
+            data_flag: Queue of raw binary frames from Message_decode.
+            data_out: Queue for timestamped save-data output.
+            data_z: Queue for [matrix, flag] display frames.
+            GUI_order: Queue for start/stop commands from the GUI.
+        """
         data_buffer = [0] * 2304
-        send_savedata = np.zeros((2304+1))
+        send_savedata = np.zeros(2304 + 1)
+        sensor_z = np.zeros((48, 96))
 
-        Sensor_z = np.zeros((48, 96))
+        self.send_flag = 0
+        start_time = time.time()
 
-
-        self.send_flag = 0  #数据保存标志位
-        strat_time = time.time()  #采样计时
-
-        #初始化，求均值
+        # Compute baseline from 30 initial frames
         init_data = self.init_data(data_flag)
 
-
-
         while True:
-            udp_data = data_flag.get(True) #接收数据
+            udp_data = data_flag.get(True)
 
             for i in range(0, 2304):
-                data_analysis = struct.unpack('<h', udp_data[2 + i * 2: 4 + i * 2])  # 元组  2字节
+                data_analysis = struct.unpack(
+                    '<h', udp_data[2 + i * 2: 4 + i * 2],
+                )
                 data_decode = data_analysis[0] - init_data[i]
-                send_savedata[i+1] = data_decode
+                send_savedata[i + 1] = data_decode
 
-                if (data_decode < 60):  data_decode = 0
+                # Noise gate: discard sub-threshold readings
+                if data_decode < 60:
+                    data_decode = 0
                 data_buffer[i] = data_decode
 
+            sensor_z = np.reshape(data_buffer, (48, 48))
+            data_z.put([sensor_z, 0])
 
-
-            Sensor_z = np.reshape(data_buffer, (48, 48))
-
-            #print(Sensor_z.max())
-
-            data_z.put([Sensor_z,0])
-
-
-
-
-
-
-            ########################################################
-            # 是否保存数据 数据保存
-            if (GUI_order.empty() == False):  # 接收到采样标志后开始采样
+            # ----------------------------------------------------------
+            # Data-saving logic (controlled by GUI via GUI_order queue)
+            # ----------------------------------------------------------
+            if not GUI_order.empty():
                 get_flag, save_path = GUI_order.get()
-                if (get_flag == 'start'):  # 开始采样装入
-                    self.clear_Queue(data_out)  # 清空缓存
-                    self.savefile_int(save_path)  # 初始化保存路径
-
-                    strat_time = time.time()
+                if get_flag == 'start':
+                    self.clear_Queue(data_out)
+                    self.savefile_int(save_path)
+                    start_time = time.time()
                     self.send_flag = 1
-                if (get_flag == 'stop'):  # 开始采样装入
-                    deta_time = time.time() - strat_time
-                    print(deta_time)
+                if get_flag == 'stop':
+                    elapsed = time.time() - start_time
+                    print(f'Recording duration: {elapsed:.2f}s')
                     self.send_flag = 0
 
-            if (self.send_flag == 1):
-                timestamp = time.time()  # 时间戳
+            if self.send_flag == 1:
+                timestamp = time.time()
 
-                # 1、存储压力传感器
+                # Append to HDF5 pressure sensor dataset
                 with h5py.File(self.file_names[0], 'a') as hf:
                     time_dataset = hf['Time']
                     data_dataset = hf['Data frame']
 
-                    # 获取当前数据集长度
                     current_length = time_dataset.shape[0]
-
-                    # 扩展数据集大小以容纳新数据
                     new_length = current_length + 1
-                    time_dataset.resize((new_length,))  # (n,)
-                    data_dataset.resize((new_length, 48, 48))  # 调整为合适的三维形状 (n, 64)
+                    time_dataset.resize((new_length,))
+                    data_dataset.resize((new_length, 48, 48))
 
-                    # 添加新数据到数据集末尾
                     time_dataset[current_length] = timestamp
-                    data_dataset[current_length, :] = Sensor_z
+                    data_dataset[current_length, :] = sensor_z
 
 
-
-
-
-
-
-
+# ---------------------------------------------------------------------------
+# USB_DataDecode  —  high-level orchestrator
+# ---------------------------------------------------------------------------
 
 class USB_DataDecode:
+    """High-level data pipeline orchestrator.
 
-    def __init__(self,com):
+    Spawns and manages three subprocesses:
+        1. ``thread_getMessage``       — serial port reader
+        2. ``thread_usbdecode``        — binary frame parser
+        3. ``thread_image_construct``  — image reconstruction for GUI
+
+    Communication between processes uses multiprocessing.Queue channels:
+        data_flag, data_out, data_z, image_construct, GUI_order.
+    """
+
+    def __init__(self, com):
         super().__init__()
 
-        #self.draw_3d = plot3d.PLOT_3D()
         self.com_num = com
 
-        #多进程
-        self.data_flag = Queue() #更新状态
-        self.data_out = Queue()  #数据解析结果
+        # --- Inter-process communication queues ---
+        self.data_flag = Queue()       # Raw USB frames
+        self.data_out = Queue()        # Parsed data output
+        self.data_z = Queue()          # Pressure matrices for display
+        self.image_construct = Queue() # Reconstructed display images
+        self.GUI_order = Queue()       # Control commands from GUI
 
-        self.data_z = Queue()  # 数据解析结果   //接收解析数据
-
-        self.image_construct = Queue()  #图像重建结果
-
-        self.GUI_order = Queue()  # GUI控制数据解析
-
-
-        #进程1 接收数据
+        # --- Shared USB handler instance ---
         self.T = USB_Connect()
-        self.thread_getMessage = multiprocessing.Process(target=self.T.Message_decode,args=(self.data_flag,self.com_num))
 
-        #进程2 处理数据
-        self.thread_usbdecode = multiprocessing.Process(target=self.T.usb_decode,args=(self.data_flag,self.data_out,self.data_z,self.GUI_order))
+        # --- Subprocess 1: serial port reader ---
+        self.thread_getMessage = multiprocessing.Process(
+            target=self.T.Message_decode,
+            args=(self.data_flag, self.com_num),
+        )
 
-        #进程3 图像重建
-        self.thread_image_construct = multiprocessing.Process(target=self.T.image_reconstructed, args=(
-        self.data_z, self.image_construct))
+        # --- Subprocess 2: binary frame decoder ---
+        self.thread_usbdecode = multiprocessing.Process(
+            target=self.T.usb_decode,
+            args=(self.data_flag, self.data_out,
+                  self.data_z, self.GUI_order),
+        )
 
-        #self.thread_key_monitoring = multiprocessing.Process(target=self.key_monitoring, args=())
+        # --- Subprocess 3: image reconstruction ---
+        self.thread_image_construct = multiprocessing.Process(
+            target=self.T.image_reconstructed,
+            args=(self.data_z, self.image_construct),
+        )
 
-
-        #self.eat_process = multiprocessing.Process(target=self.eat, args=(3, "giao"))
-        print("主进程ID:", os.getpid())
+        print(f'Main process PID: {os.getpid()}')
         self.thread_getMessage.start()
         self.thread_usbdecode.start()
         self.thread_image_construct.start()
 
-
-
-
-
     def close_usb(self):
-        self.thread_getMessage.terminate()
-        self.thread_getMessage.join()
-
-        self.thread_usbdecode.terminate()
-        self.thread_usbdecode.join()
-
-        self.thread_image_construct.terminate()
-        self.thread_image_construct.join()
-
+        """Gracefully terminate all subprocesses."""
+        for thread in [
+            self.thread_getMessage,
+            self.thread_usbdecode,
+            self.thread_image_construct,
+        ]:
+            thread.terminate()
+            thread.join()
+        print('All subprocesses terminated.')
 
     def save(self):
-        print('zhibin')
-
+        """Placeholder save trigger."""
+        print('Save triggered.')
 
     def key_monitoring(self):
-        keyboard.add_hotkey('c', self.save())  # 初始化验证
+        """Monitor keyboard hotkeys (e.g. 'c' to trigger save)."""
+        keyboard.add_hotkey('c', self.save())
         keyboard.wait()
 
 
-
-
-
-
-
-
-
 if __name__ == '__main__':
-    usb = USB_DataDecode()
-
+    usb = USB_DataDecode('COM3')
